@@ -31,6 +31,7 @@ func (app *application) router() http.Handler {
 		r.Post("/listings", app.handler.CreateListing)
 		r.Patch("/listings/{id}", app.handler.UpdateListing)
 		r.Delete("/listings/{id}", app.handler.DeleteListing)
+		r.Post("/upload/presign", app.handler.Presign)
 	})
 
 	return router
