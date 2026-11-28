@@ -15,7 +15,7 @@ import (
 type SignUpRequest struct {
 	Name     string `json:"name" validate:"required"`
 	Email    string `json:"email" validate:"required,email"`
-	Password string `json:"password" validate:"required,min=6,max=50"`
+	Password string `json:"password" validate:"required,min=6,max=72"`
 }
 
 type SignInRequest struct {
@@ -23,26 +23,18 @@ type SignInRequest struct {
 	Password string `json:"password" validate:"required"`
 }
 
+type refreshTokenRequest struct {
+	RefreshToken string `json:"refresh_token" validate:"required"`
+}
+
 func (h *Handler) SignUp(w http.ResponseWriter, r *http.Request) {
 	reqID := middleware.GetRequestID(r.Context())
 
 	var input SignUpRequest
-	if err := utils.ReadJSON(w, r, &input); err != nil {
-		_ = utils.ErrorJSON(w, http.StatusBadRequest, utils.CodeMalformedJSON, err.Error())
-		return
-	}
-
-	input.Name = strings.TrimSpace(input.Name)
-	input.Email = strings.ToLower(strings.TrimSpace(input.Email))
-
-	if err := utils.ValidateStruct(input); err != nil {
-		var valErr *utils.ValidationError
-		if errors.As(err, &valErr) {
-			_ = utils.ErrorJSON(w, http.StatusBadRequest, utils.CodeValidationFailed, valErr.Message, valErr.Field)
-			return
-		}
-		h.logger.Error("unexpected validation error", "request_id", reqID, "error", err)
-		_ = utils.ErrorJSON(w, http.StatusInternalServerError, utils.CodeInternalError, "internal server error")
+	if !h.readAndValidate(w, r, &input, reqID, func() {
+		input.Name = strings.TrimSpace(input.Name)
+		input.Email = strings.ToLower(strings.TrimSpace(input.Email))
+	}) {
 		return
 	}
 
@@ -78,21 +70,9 @@ func (h *Handler) SignIn(w http.ResponseWriter, r *http.Request) {
 	reqID := middleware.GetRequestID(r.Context())
 
 	var input SignInRequest
-	if err := utils.ReadJSON(w, r, &input); err != nil {
-		_ = utils.ErrorJSON(w, http.StatusBadRequest, utils.CodeMalformedJSON, err.Error())
-		return
-	}
-
-	input.Email = strings.ToLower(strings.TrimSpace(input.Email))
-
-	if err := utils.ValidateStruct(input); err != nil {
-		var valErr *utils.ValidationError
-		if errors.As(err, &valErr) {
-			_ = utils.ErrorJSON(w, http.StatusBadRequest, utils.CodeValidationFailed, valErr.Message, valErr.Field)
-			return
-		}
-		h.logger.Error("unexpected validation error", "request_id", reqID, "error", err)
-		_ = utils.ErrorJSON(w, http.StatusInternalServerError, utils.CodeInternalError, "internal server error")
+	if !h.readAndValidate(w, r, &input, reqID, func() {
+		input.Email = strings.ToLower(strings.TrimSpace(input.Email))
+	}) {
 		return
 	}
 
@@ -140,13 +120,25 @@ func (h *Handler) SignIn(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) RefreshToken(w http.ResponseWriter, r *http.Request) {
 	reqID := middleware.GetRequestID(r.Context())
 
-	cookie, err := r.Cookie("refresh_token")
-	if err != nil || cookie.Value == "" {
+	var tokenStr string
+	if cookie, err := r.Cookie("refresh_token"); err == nil && strings.TrimSpace(cookie.Value) != "" {
+		tokenStr = strings.TrimSpace(cookie.Value)
+	} else if r.ContentLength != 0 {
+		var input refreshTokenRequest
+		if !h.readAndValidate(w, r, &input, reqID, func() {
+			input.RefreshToken = strings.TrimSpace(input.RefreshToken)
+		}) {
+			return
+		}
+		tokenStr = input.RefreshToken
+	}
+
+	if tokenStr == "" {
 		_ = utils.ErrorJSON(w, http.StatusUnauthorized, utils.CodeUnauthenticated, "missing refresh token")
 		return
 	}
 
-	claims, err := h.jwt.ValidateToken(cookie.Value, utils.TokenTypeRefresh)
+	claims, err := h.jwt.ValidateToken(tokenStr, utils.TokenTypeRefresh)
 	if err != nil {
 		_ = utils.ErrorJSON(w, http.StatusUnauthorized, utils.CodeUnauthenticated, "invalid or expired refresh token")
 		return

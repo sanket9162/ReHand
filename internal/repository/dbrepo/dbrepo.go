@@ -146,17 +146,6 @@ func (p *PostgresDBRepo) UpdateListing(ctx context.Context, l *models.Listing) (
 	ctx, cancel := context.WithTimeout(ctx, dbTimeout)
 	defer cancel()
 
-	var ownerID uuid.UUID
-	if err := p.DB.QueryRowContext(ctx, `SELECT user_id FROM listings WHERE id = $1`, l.ID).Scan(&ownerID); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, repository.ErrNotFound
-		}
-		return nil, fmt.Errorf("check listing owner: %w", err)
-	}
-	if ownerID != l.UserID {
-		return nil, repository.ErrForbidden
-	}
-
 	query := `
 		UPDATE listings
 		SET title = $1, description = $2, price = $3, city = $4, updated_at = NOW()

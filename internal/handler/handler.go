@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"errors"
 	"log/slog"
 	"net/http"
 
@@ -57,4 +58,28 @@ func (h *Handler) MethodNotAllowed(w http.ResponseWriter, r *http.Request) {
 			"error", err,
 		)
 	}
+}
+
+func (h *Handler) readAndValidate(w http.ResponseWriter, r *http.Request, dst any, reqID string, normalize ...func()) bool {
+	if err := utils.ReadJSON(w, r, dst); err != nil {
+		_ = utils.ErrorJSON(w, http.StatusBadRequest, utils.CodeMalformedJSON, err.Error())
+		return false
+	}
+
+	for _, fn := range normalize {
+		fn()
+	}
+
+	if err := utils.ValidateStruct(dst); err != nil {
+		var valErr *utils.ValidationError
+		if errors.As(err, &valErr) {
+			_ = utils.ErrorJSON(w, http.StatusBadRequest, utils.CodeValidationFailed, valErr.Message, valErr.Field)
+			return false
+		}
+		h.logger.Error("unexpected validation error", "request_id", reqID, "error", err)
+		_ = utils.ErrorJSON(w, http.StatusInternalServerError, utils.CodeInternalError, "internal server error")
+		return false
+	}
+
+	return true
 }

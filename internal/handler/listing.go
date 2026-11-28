@@ -30,7 +30,6 @@ type updateListingRequest struct {
 func (h *Handler) GetListings(w http.ResponseWriter, r *http.Request) {
 	reqID := middleware.GetRequestID(r.Context())
 
-
 	listings, err := h.Repo.Listings(r.Context())
 	if err != nil {
 		h.logger.Error("failed to get listings", "request_id", reqID, "error", err)
@@ -94,33 +93,21 @@ func (h *Handler) CreateListing(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var input createListingRequest
-	if err := utils.ReadJSON(w, r, &input); err != nil {
-		_ = utils.ErrorJSON(w, http.StatusBadRequest, utils.CodeMalformedJSON, err.Error())
-		return
-	}
-
-	input.Title = strings.TrimSpace(input.Title)
-	input.Description = strings.TrimSpace(input.Description)
-	input.City = strings.TrimSpace(input.City)
-
-	if err := utils.ValidateStruct(input); err != nil {
-		var valErr *utils.ValidationError
-		if errors.As(err, &valErr) {
-			_ = utils.ErrorJSON(w, http.StatusBadRequest, utils.CodeValidationFailed, valErr.Message, valErr.Field)
-			return
-		}
-		h.logger.Error("unexpected validation error", "request_id", reqID, "error", err)
-		_ = utils.ErrorJSON(w, http.StatusInternalServerError, utils.CodeInternalError, "internal server error")
+	if !h.readAndValidate(w, r, &input, reqID, func() {
+		input.Title = strings.TrimSpace(input.Title)
+		input.Description = strings.TrimSpace(input.Description)
+		input.City = strings.TrimSpace(input.City)
+	}) {
 		return
 	}
 
 	listing := &models.Listing{
-    UserID:      userID,
-    Title:       input.Title,
-    Description: input.Description,
-    Price:       input.Price,
-    City:        input.City,
-}
+		UserID:      userID,
+		Title:       input.Title,
+		Description: input.Description,
+		Price:       input.Price,
+		City:        input.City,
+	}
 
 	created, err := h.Repo.CreateListing(r.Context(), listing)
 	if err != nil {
@@ -169,32 +156,19 @@ func (h *Handler) UpdateListing(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var input updateListingRequest
-	if err := utils.ReadJSON(w, r, &input); err != nil {
-		_ = utils.ErrorJSON(w, http.StatusBadRequest, utils.CodeMalformedJSON, err.Error())
+	if !h.readAndValidate(w, r, &input, reqID, func() {
+		input.Title = trimPtr(input.Title)
+		input.Description = trimPtr(input.Description)
+		input.City = trimPtr(input.City)
+	}) {
 		return
 	}
-	if input.Title != nil {
-		trimmed := strings.TrimSpace(*input.Title)
-		input.Title = &trimmed
-	}
-	if input.Description != nil {
-		trimmed := strings.TrimSpace(*input.Description)
-		input.Description = &trimmed
-	}
-	if input.City != nil {
-		trimmed := strings.TrimSpace(*input.City)
-		input.City = &trimmed
-	}
-	if err := utils.ValidateStruct(input); err != nil {
-		var valErr *utils.ValidationError
-		if errors.As(err, &valErr) {
-			_ = utils.ErrorJSON(w, http.StatusBadRequest, utils.CodeValidationFailed, valErr.Message, valErr.Field)
-			return
-		}
-		h.logger.Error("unexpected validation error", "request_id", reqID, "error", err)
-		_ = utils.ErrorJSON(w, http.StatusInternalServerError, utils.CodeInternalError, "internal server error")
+
+	if input.Title == nil && input.Description == nil && input.Price == nil && input.City == nil {
+		_ = utils.ErrorJSON(w, http.StatusBadRequest, utils.CodeValidationFailed, "at least one field is required to update")
 		return
 	}
+
 	existing, err := h.Repo.GetListingByID(r.Context(), id)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
@@ -223,8 +197,8 @@ func (h *Handler) UpdateListing(w http.ResponseWriter, r *http.Request) {
 	}
 	updated, err := h.Repo.UpdateListing(r.Context(), existing)
 	if err != nil {
-		if errors.Is(err, repository.ErrForbidden) {
-			_ = utils.ErrorJSON(w, http.StatusForbidden, utils.CodeForbidden, "you do not own this listing")
+		if errors.Is(err, repository.ErrNotFound) {
+			_ = utils.ErrorJSON(w, http.StatusNotFound, utils.CodeNotFound, "listing not found")
 			return
 		}
 		h.logger.Error("failed to update listing", "request_id", reqID, "error", err)
@@ -234,4 +208,12 @@ func (h *Handler) UpdateListing(w http.ResponseWriter, r *http.Request) {
 	if err := utils.WriteJSON(w, http.StatusOK, updated); err != nil {
 		h.logger.Error("failed to write update listing response", "request_id", reqID, "error", err)
 	}
+}
+
+func trimPtr(s *string) *string {
+	if s == nil {
+		return nil
+	}
+	trimmed := strings.TrimSpace(*s)
+	return &trimmed
 }
