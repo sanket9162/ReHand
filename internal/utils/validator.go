@@ -65,6 +65,8 @@ func formatFieldError(fe validator.FieldError) string {
 		return fmt.Sprintf("%s must not exceed %s", fe.Field(), fe.Param())
 	case "email":
 		return fmt.Sprintf("%s must be a valid email address", fe.Field())
+	case "oneof":
+		return fmt.Sprintf("%s must be one of: %s", fe.Field(), fe.Param())
 	default:
 		return fmt.Sprintf("%s failed validation on %s", fe.Field(), fe.Tag())
 	}

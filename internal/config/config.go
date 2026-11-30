@@ -20,11 +20,19 @@ type Auth struct {
 	CookieSecure  bool
 }
 
+type R2Config struct {
+	AccountID    string
+	AccessKey    string
+	AccessSecret string
+	Bucket       string
+}
+
 type Config struct {
-	Domain string
-	Port   string
-	DSN    string
-	Auth   Auth
+	Domain   string
+	Port     string
+	DSN      string
+	Auth     Auth
+	R2Config R2Config
 }
 
 func LoadConfig() *Config {
@@ -47,6 +55,13 @@ func LoadConfig() *Config {
 		CookieDomain:  getEnv("COOKIE_DOMAIN", "localhost"),
 		CookiePath:    getEnv("COOKIE_PATH", "/"),
 		CookieSecure:  cookieSecure,
+	}
+
+	cfg.R2Config = R2Config{
+		AccountID:    os.Getenv("STORAGE_ACCOUNT_ID"),
+		AccessKey:    os.Getenv("STORAGE_ACCESS_KEY"),
+		AccessSecret: os.Getenv("STORAGE_ACCESS_SECRET"),
+		Bucket:       os.Getenv("STORAGE_BUCKET"),
 	}
 
 	return &cfg

@@ -7,20 +7,23 @@ import (
 
 	"github.com/sanket9162/rehand/internal/middleware"
 	"github.com/sanket9162/rehand/internal/repository"
+	"github.com/sanket9162/rehand/internal/storage"
 	"github.com/sanket9162/rehand/internal/utils"
 )
 
 type Handler struct {
-	Repo   repository.DatabaseRepo
-	logger *slog.Logger
-	jwt    *utils.JWT
+	Repo    repository.DatabaseRepo
+	logger  *slog.Logger
+	jwt     *utils.JWT
+	storage *storage.Client
 }
 
-func NewHandler(repo repository.DatabaseRepo, logger *slog.Logger, jwt *utils.JWT) *Handler {
+func NewHandler(repo repository.DatabaseRepo, logger *slog.Logger, jwt *utils.JWT, storage *storage.Client) *Handler {
 	return &Handler{
-		Repo:   repo,
-		logger: logger,
-		jwt:    jwt,
+		Repo:    repo,
+		logger:  logger,
+		jwt:     jwt,
+		storage: storage,
 	}
 }
 

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"log/slog"
 	"os"
 
@@ -9,6 +10,7 @@ import (
 	"github.com/sanket9162/rehand/internal/handler"
 	"github.com/sanket9162/rehand/internal/middleware"
 	"github.com/sanket9162/rehand/internal/repository/dbrepo"
+	"github.com/sanket9162/rehand/internal/storage"
 	"github.com/sanket9162/rehand/internal/utils"
 )
 
@@ -43,10 +45,21 @@ func main() {
 	}
 	defer db.SQL.Close()
 
+	stoClient, err := storage.NewClient(context.TODO(), storage.R2Config{
+		AccountID:    cfg.R2Config.AccountID,
+		AccessKey:    cfg.R2Config.AccessKey,
+		AccessSecret: cfg.R2Config.AccessSecret,
+		Bucket:       cfg.R2Config.Bucket,
+	})
+	if err != nil {
+		logger.Error("storage client initialization failed", "error", err)
+		os.Exit(1)
+	}
+
 	// Initialize application
 	jwtSvc := utils.NewJWT(cfg.Auth)
 	repo := dbrepo.NewPostgresDBRepo(db.SQL)
-	h := handler.NewHandler(repo, logger, jwtSvc)
+	h := handler.NewHandler(repo, logger, jwtSvc, stoClient)
 	mw := middleware.NewMiddleware(logger, jwtSvc)
 
 	app := application{

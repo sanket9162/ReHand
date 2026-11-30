@@ -23,6 +23,7 @@ const (
 	CodeForbidden        Code = "forbidden"
 	CodeConflict         Code = "conflict"
 	CodeRateLimited      Code = "rate_limited"
+	CodeInvalidBody      Code = "invalid_body"
 )
 
 type errorEnvelope struct {
