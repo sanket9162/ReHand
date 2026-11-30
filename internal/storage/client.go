@@ -2,7 +2,9 @@ package storage
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/config"
@@ -13,6 +15,7 @@ import (
 type Client struct {
 	client    *s3.Client
 	preSigner *s3.PresignClient
+	bucket    string
 }
 
 type R2Config struct {
@@ -28,11 +31,13 @@ func NewClient(ctx context.Context, cfg R2Config) (*Client, error) {
 		config.WithRegion("auto"),
 	)
 	if err != nil {
-		return nil, fmt.Errorf("unable to load R2 config: %v", err)
+		return nil, fmt.Errorf("unable to load R2 config: %w", err)
 	}
 
 	client := s3.NewFromConfig(R2Cfg, func(o *s3.Options) {
 		o.BaseEndpoint = aws.String(fmt.Sprintf("https://%s.r2.cloudflarestorage.com", cfg.AccountID))
+		o.UsePathStyle = true
+		o.RequestChecksumCalculation = aws.RequestChecksumCalculationWhenRequired
 	})
 
 	presignClient := s3.NewPresignClient(client)
@@ -40,5 +45,23 @@ func NewClient(ctx context.Context, cfg R2Config) (*Client, error) {
 	return &Client{
 		client:    client,
 		preSigner: presignClient,
+		bucket:    cfg.Bucket,
 	}, nil
+}
+
+func (c *Client) PresignUpload(ctx context.Context, key string, contentType string, contentLength int64, expiry time.Duration) (string, error) {
+	if c.bucket == "" {
+		return "", errors.New("storage bucket is not configured")
+	}
+
+	presignResult, err := c.preSigner.PresignPutObject(ctx, &s3.PutObjectInput{
+		Bucket:        aws.String(c.bucket),
+		Key:           aws.String(key),
+		ContentType:   aws.String(contentType),
+		ContentLength: aws.Int64(contentLength),
+	}, s3.WithPresignExpires(expiry))
+	if err != nil {
+		return "", fmt.Errorf("presignUpload: %w", err)
+	}
+	return presignResult.URL, nil
 }

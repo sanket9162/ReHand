@@ -45,7 +45,7 @@ func main() {
 	}
 	defer db.SQL.Close()
 
-	stoClient, err := storage.NewClient(context.TODO(), storage.R2Config{
+	stoClient, err := storage.NewClient(context.Background(), storage.R2Config{
 		AccountID:    cfg.R2Config.AccountID,
 		AccessKey:    cfg.R2Config.AccessKey,
 		AccessSecret: cfg.R2Config.AccessSecret,
