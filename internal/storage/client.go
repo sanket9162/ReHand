@@ -10,6 +10,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/aws/smithy-go"
 )
 
 type Client struct {
@@ -17,6 +18,8 @@ type Client struct {
 	preSigner *s3.PresignClient
 	bucket    string
 }
+
+var ErrNotFound = errors.New("Storage: head: object not found")
 
 type R2Config struct {
 	AccountID    string
@@ -64,4 +67,41 @@ func (c *Client) PresignUpload(ctx context.Context, key string, contentType stri
 		return "", fmt.Errorf("presignUpload: %w", err)
 	}
 	return presignResult.URL, nil
+}
+
+func (c *Client) HeadObject(ctx context.Context, key string) (ContentLength int64, ContentType string, err error) {
+	out, err := c.client.HeadObject(ctx, &s3.HeadObjectInput{
+		Bucket: aws.String(c.bucket),
+		Key:    aws.String(key),
+	})
+
+	if err != nil {
+		if isNotFound(err) {
+			return 0, "", ErrNotFound
+		}
+
+		return 0, "", fmt.Errorf("storage: head %q:", key)
+	}
+
+	if out.ContentLength != nil {
+		ContentLength = *out.ContentLength
+	}
+
+	if out.ContentType != nil {
+		ContentType = *out.ContentType
+	}
+
+	return ContentLength, ContentType, nil
+}
+
+func isNotFound(err error) bool {
+	var ae smithy.APIError
+	if errors.As(err, &ae) {
+		switch ae.ErrorCode() {
+		case "NotFound", "NoSuchKey":
+			return true
+		}
+	}
+
+	return false
 }

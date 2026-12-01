@@ -10,6 +10,7 @@ import (
 	"github.com/sanket9162/rehand/internal/middleware"
 	"github.com/sanket9162/rehand/internal/models"
 	"github.com/sanket9162/rehand/internal/repository"
+	"github.com/sanket9162/rehand/internal/storage"
 	"github.com/sanket9162/rehand/internal/utils"
 )
 
@@ -107,19 +108,48 @@ func (h *Handler) CreateListing(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	source := make([]ImageSource, len(input.ImageKeys))
+	source := make([]ImageSource, 0, len(input.ImageKeys))
 	listingID := uuid.New()
 	for _, key := range input.ImageKeys {
 		imageID, ext, err := parseUploadKeys(key, userID)
 		if err != nil {
 			h.logger.Error("failed to parse image key", "request_id", reqID, "error", err)
-			_ = utils.ErrorJSON(w, http.StatusInternalServerError, utils.CodeInternalError, "failed to parse image key", "image_key")
+			_ = utils.ErrorJSON(w, http.StatusBadRequest, utils.CodeBadRequest, "failed to parse image key", "image_key")
+			return
 		}
 
 		source = append(source, ImageSource{
 			UploadKey: key,
 			ObjectKey: mintFinalObjectKey(listingID, imageID, ext),
 		})
+
+	}
+
+	for _, s := range source {
+		contentLength, contentType, err := h.storage.HeadObject(r.Context(), s.UploadKey)
+		if errors.Is(err, storage.ErrNotFound) {
+			h.logger.Error("failed to head image key", "request_id", reqID, "upload_key", s.UploadKey, "error", err)
+			_ = utils.ErrorJSON(w, http.StatusBadRequest, utils.CodeBadRequest, "one of the image key is invalid", "image_key")
+			return
+		}
+
+		if err != nil {
+			h.logger.Error("internal server error", "request_id", reqID, "upload_key", s.UploadKey, "error", err)
+			_ = utils.ErrorJSON(w, http.StatusInternalServerError, utils.CodeInternalError, "internal server error")
+			return
+		}
+
+		if contentLength <= 0 || contentLength > maxImageBytes {
+			h.logger.Error("one of the image size is invalid", "request_id", reqID, "upload_key", s.UploadKey, "content_length", contentLength)
+			_ = utils.ErrorJSON(w, http.StatusBadRequest, utils.CodeBadRequest, "one of the image size is invalid", "image_key")
+			return
+		}
+
+		if _, ok := AllowedContentTypes[contentType]; !ok {
+			h.logger.Error("one of the image content type is invalid", "request_id", reqID, "upload_key", s.UploadKey, "content_type", contentType)
+			_ = utils.ErrorJSON(w, http.StatusBadRequest, utils.CodeBadRequest, "one of the image content type is invalid", "image_key")
+			return
+		}
 
 	}
 

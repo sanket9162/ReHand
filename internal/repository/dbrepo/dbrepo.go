@@ -120,6 +120,7 @@ func (p *PostgresDBRepo) CreateListing(ctx context.Context, l *models.Listing) (
 	err := p.DB.QueryRowContext(
 		ctx,
 		query,
+		l.ID,
 		l.UserID,
 		l.Title,
 		l.Description,

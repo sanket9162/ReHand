@@ -25,18 +25,24 @@ var AllowedContentTypes = map[string]string{
 	"image/webp": "webp",
 }
 
+var AllowedExtensions = map[string]bool{
+	"jpg":  true,
+	"png":  true,
+	"webp": true,
+}
+
 func mintUploadKey(userID uuid.UUID, ext string) string {
 	return fmt.Sprintf("%s/%s/%s.%s", uploadPrefix, userID, uuid.New(), ext)
 }
 
 func mintFinalObjectKey(listingID uuid.UUID, uploadID uuid.UUID, ext string) string {
-	return fmt.Sprintf("%s/%s/%s/%s", listingPrefix, listingID, uploadID, ext)
+	return fmt.Sprintf("%s/%s/%s.%s", listingPrefix, listingID, uploadID, ext)
 }
 
 func parseUploadKeys(key string, userID uuid.UUID) (uuid.UUID, string, error) {
 	rest, ok := strings.CutPrefix(key, fmt.Sprintf("%s/%s/", uploadPrefix, userID))
 	if !ok {
-		return uuid.Nil, "", errors.New("object_key does belongs to this user")
+		return uuid.Nil, "", errors.New("object_key does not belong to this user")
 	}
 
 	if strings.Contains(rest, "/") {
@@ -53,9 +59,9 @@ func parseUploadKeys(key string, userID uuid.UUID) (uuid.UUID, string, error) {
 		return uuid.Nil, "", errors.New("invalid object_key")
 	}
 
-	if _, ok := AllowedContentTypes[ext]; !ok {
+	if !AllowedExtensions[ext] {
 		return uuid.Nil, "", errors.New("invalid image extension")
 	}
 
-	return id, "", nil
+	return id, ext, nil
 }
