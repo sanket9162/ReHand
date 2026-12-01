@@ -108,8 +108,8 @@ func (p *PostgresDBRepo) GetListingByID(ctx context.Context, id uuid.UUID) (*mod
 
 func (p *PostgresDBRepo) CreateListing(ctx context.Context, l *models.Listing) (*models.Listing, error) {
 	query := `
-		INSERT INTO listings (user_id, title, description, price, city)
-		VALUES ($1, $2, $3, $4, $5)
+		INSERT INTO listings (id, user_id, title, description, price, city)
+		VALUES ($1, $2, $3, $4, $5, $6)
 		RETURNING id, user_id, title, description, price, city, created_at, updated_at
 	`
 

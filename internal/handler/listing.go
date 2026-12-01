@@ -124,6 +124,7 @@ func (h *Handler) CreateListing(w http.ResponseWriter, r *http.Request) {
 	}
 
 	listing := &models.Listing{
+		ID:          listingID,
 		UserID:      userID,
 		Title:       input.Title,
 		Description: input.Description,
