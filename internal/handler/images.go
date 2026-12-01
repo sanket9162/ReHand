@@ -29,6 +29,10 @@ func mintUploadKey(userID uuid.UUID, ext string) string {
 	return fmt.Sprintf("%s/%s/%s.%s", uploadPrefix, userID, uuid.New(), ext)
 }
 
+func mintFinalObjectKey(listingID uuid.UUID, uploadID uuid.UUID, ext string) string {
+	return fmt.Sprintf("%s/%s/%s/%s", listingPrefix, listingID, uploadID, ext)
+}
+
 func parseUploadKeys(key string, userID uuid.UUID) (uuid.UUID, error) {
 	rest, ok := strings.CutPrefix(key, fmt.Sprintf("%s/%s/", uploadPrefix, userID))
 	if !ok {
