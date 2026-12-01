@@ -1,7 +1,9 @@
 package handler
 
 import (
+	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -25,4 +27,31 @@ var AllowedContentTypes = map[string]string{
 
 func mintUploadKey(userID uuid.UUID, ext string) string {
 	return fmt.Sprintf("%s/%s/%s.%s", uploadPrefix, userID, uuid.New(), ext)
+}
+
+func parseUploadKeys(key string, userID uuid.UUID) (uuid.UUID, error) {
+	rest, ok := strings.CutPrefix(key, fmt.Sprintf("%s/%s/", uploadPrefix, userID))
+	if !ok {
+		return uuid.Nil, errors.New("object_key does belongs to this user")
+	}
+
+	if strings.Contains(rest, "/") {
+		return uuid.Nil, errors.New("invalid object_key")
+	}
+
+	base, ext, ok := strings.Cut(rest, ".")
+	if !ok {
+		return uuid.Nil, errors.New("invalid object_key")
+	}
+
+	id, err := uuid.Parse(base)
+	if err != nil {
+		return uuid.Nil, errors.New("invalid object_key")
+	}
+
+	if _, ok := AllowedContentTypes[ext]; !ok {
+		return uuid.Nil, errors.New("invalid image extension")
+	}
+
+	return id, nil
 }

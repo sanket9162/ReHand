@@ -14,10 +14,11 @@ import (
 )
 
 type createListingRequest struct {
-	Title       string `json:"title" validate:"required"`
-	Description string `json:"description" validate:"required"`
-	Price       int64  `json:"price" validate:"required,gt=0"`
-	City        string `json:"city" validate:"required"`
+	Title       string   `json:"title" validate:"required"`
+	Description string   `json:"description" validate:"required"`
+	Price       int64    `json:"price" validate:"required,gt=0"`
+	City        string   `json:"city" validate:"required"`
+	ImageKeys   []string `json:"image_keys"`
 }
 
 type updateListingRequest struct {
@@ -100,6 +101,10 @@ func (h *Handler) CreateListing(w http.ResponseWriter, r *http.Request) {
 	}) {
 		return
 	}
+
+	// for _, key := range req.ImageKeys{
+
+	// }
 
 	listing := &models.Listing{
 		UserID:      userID,
