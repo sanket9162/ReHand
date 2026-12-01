@@ -102,9 +102,14 @@ func (h *Handler) CreateListing(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// for _, key := range req.ImageKeys{
+	for _, key := range input.ImageKeys {
+		imageID, err := parseUploadKeys(key, userID)
+		if err != nil {
+			h.logger.Error("failed to parse image key", "request_id", reqID, "error", err)
+			_ = utils.ErrorJSON(w, http.StatusInternalServerError, utils.CodeInternalError, "failed to parse image key", "image_key")
+		}
 
-	// }
+	}
 
 	listing := &models.Listing{
 		UserID:      userID,
