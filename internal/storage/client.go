@@ -4,12 +4,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
+	awshttp "github.com/aws/aws-sdk-go-v2/aws/transport/http"
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/aws/aws-sdk-go-v2/service/s3/types"
 	"github.com/aws/smithy-go"
 )
 
@@ -80,7 +83,7 @@ func (c *Client) HeadObject(ctx context.Context, key string) (ContentLength int6
 			return 0, "", ErrNotFound
 		}
 
-		return 0, "", fmt.Errorf("storage: head %q:", key)
+		return 0, "", fmt.Errorf("storage: head %q: %w", key, err)
 	}
 
 	if out.ContentLength != nil {
@@ -95,6 +98,16 @@ func (c *Client) HeadObject(ctx context.Context, key string) (ContentLength int6
 }
 
 func isNotFound(err error) bool {
+	var nf *types.NotFound
+	if errors.As(err, &nf) {
+		return true
+	}
+
+	var respErr *awshttp.ResponseError
+	if errors.As(err, &respErr) && respErr.HTTPStatusCode() == http.StatusNotFound {
+		return true
+	}
+
 	var ae smithy.APIError
 	if errors.As(err, &ae) {
 		switch ae.ErrorCode() {

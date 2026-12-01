@@ -17,6 +17,7 @@ import (
 type ImageSource struct {
 	UploadKey string `json:"upload_key"`
 	ObjectKey string `json:"object_key"`
+	ext       string
 }
 
 type createListingRequest struct {
@@ -24,7 +25,7 @@ type createListingRequest struct {
 	Description string   `json:"description" validate:"required"`
 	Price       int64    `json:"price" validate:"required,gt=0"`
 	City        string   `json:"city" validate:"required"`
-	ImageKeys   []string `json:"image_keys"`
+	ImageKeys   []string `json:"image_keys" validate:"omitempty,max=10,unique"`
 }
 
 type updateListingRequest struct {
@@ -104,6 +105,9 @@ func (h *Handler) CreateListing(w http.ResponseWriter, r *http.Request) {
 		input.Title = strings.TrimSpace(input.Title)
 		input.Description = strings.TrimSpace(input.Description)
 		input.City = strings.TrimSpace(input.City)
+		for i := range input.ImageKeys {
+			input.ImageKeys[i] = strings.TrimSpace(input.ImageKeys[i])
+		}
 	}) {
 		return
 	}
@@ -121,6 +125,7 @@ func (h *Handler) CreateListing(w http.ResponseWriter, r *http.Request) {
 		source = append(source, ImageSource{
 			UploadKey: key,
 			ObjectKey: mintFinalObjectKey(listingID, imageID, ext),
+			ext:       ext,
 		})
 
 	}
@@ -145,7 +150,9 @@ func (h *Handler) CreateListing(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		if _, ok := AllowedContentTypes[contentType]; !ok {
+		normalizedType := strings.ToLower(strings.TrimSpace(strings.SplitN(contentType, ";", 2)[0]))
+		expectedExt, ok := AllowedContentTypes[normalizedType]
+		if !ok || expectedExt != s.ext {
 			h.logger.Error("one of the image content type is invalid", "request_id", reqID, "upload_key", s.UploadKey, "content_type", contentType)
 			_ = utils.ErrorJSON(w, http.StatusBadRequest, utils.CodeBadRequest, "one of the image content type is invalid", "image_key")
 			return
