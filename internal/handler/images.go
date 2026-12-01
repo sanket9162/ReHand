@@ -33,29 +33,29 @@ func mintFinalObjectKey(listingID uuid.UUID, uploadID uuid.UUID, ext string) str
 	return fmt.Sprintf("%s/%s/%s/%s", listingPrefix, listingID, uploadID, ext)
 }
 
-func parseUploadKeys(key string, userID uuid.UUID) (uuid.UUID, error) {
+func parseUploadKeys(key string, userID uuid.UUID) (uuid.UUID, string, error) {
 	rest, ok := strings.CutPrefix(key, fmt.Sprintf("%s/%s/", uploadPrefix, userID))
 	if !ok {
-		return uuid.Nil, errors.New("object_key does belongs to this user")
+		return uuid.Nil, "", errors.New("object_key does belongs to this user")
 	}
 
 	if strings.Contains(rest, "/") {
-		return uuid.Nil, errors.New("invalid object_key")
+		return uuid.Nil, "", errors.New("invalid object_key")
 	}
 
 	base, ext, ok := strings.Cut(rest, ".")
 	if !ok {
-		return uuid.Nil, errors.New("invalid object_key")
+		return uuid.Nil, "", errors.New("invalid object_key")
 	}
 
 	id, err := uuid.Parse(base)
 	if err != nil {
-		return uuid.Nil, errors.New("invalid object_key")
+		return uuid.Nil, "", errors.New("invalid object_key")
 	}
 
 	if _, ok := AllowedContentTypes[ext]; !ok {
-		return uuid.Nil, errors.New("invalid image extension")
+		return uuid.Nil, "", errors.New("invalid image extension")
 	}
 
-	return id, nil
+	return id, "", nil
 }

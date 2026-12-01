@@ -13,6 +13,11 @@ import (
 	"github.com/sanket9162/rehand/internal/utils"
 )
 
+type ImageSource struct {
+	UploadKey string `json:"upload_key"`
+	ObjectKey string `json:"object_key"`
+}
+
 type createListingRequest struct {
 	Title       string   `json:"title" validate:"required"`
 	Description string   `json:"description" validate:"required"`
@@ -102,12 +107,19 @@ func (h *Handler) CreateListing(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	source := make([]ImageSource, len(input.ImageKeys))
+	listingID := uuid.New()
 	for _, key := range input.ImageKeys {
-		imageID, err := parseUploadKeys(key, userID)
+		imageID, ext, err := parseUploadKeys(key, userID)
 		if err != nil {
 			h.logger.Error("failed to parse image key", "request_id", reqID, "error", err)
 			_ = utils.ErrorJSON(w, http.StatusInternalServerError, utils.CodeInternalError, "failed to parse image key", "image_key")
 		}
+
+		source = append(source, ImageSource{
+			UploadKey: key,
+			ObjectKey: mintFinalObjectKey(listingID, imageID, ext),
+		})
 
 	}
 
