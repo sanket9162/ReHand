@@ -32,6 +32,7 @@ type DatabaseRepo interface {
 	Listings(ctx context.Context) ([]*models.Listing, error)
 	GetListingByID(ctx context.Context, id uuid.UUID) (*models.Listing, error)
 	CreateListing(ctx context.Context, l *models.Listing) (*models.Listing, error)
+	CreateListingWithImages(ctx context.Context, params CreateListingParams) (*models.Listing, error)
 	UpdateListing(ctx context.Context, l *models.Listing) (*models.Listing, error)
 	DeleteListing(ctx context.Context, id, userID uuid.UUID) error
 

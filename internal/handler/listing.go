@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
@@ -160,6 +161,28 @@ func (h *Handler) CreateListing(w http.ResponseWriter, r *http.Request) {
 
 	}
 
+	images := make([]repository.CreateListingImage, 0, len(source))
+	for i, s := range source {
+		images = append(images, repository.CreateListingImage{
+			ObjectKey: s.ObjectKey,
+			Position:  int16(i),
+		})
+	}
+
+	var jobPayload []byte
+	if len(source) > 0 {
+		var err error
+		jobPayload, err = json.Marshal(map[string]any{
+			"listing_id": listingID,
+			"images":     source,
+		})
+		if err != nil {
+			h.logger.Error("failed to marshal job payload", "request_id", reqID, "error", err)
+			_ = utils.ErrorJSON(w, http.StatusInternalServerError, utils.CodeInternalError, "internal server error")
+			return
+		}
+	}
+
 	listing := &models.Listing{
 		ID:          listingID,
 		UserID:      userID,
@@ -169,7 +192,12 @@ func (h *Handler) CreateListing(w http.ResponseWriter, r *http.Request) {
 		City:        input.City,
 	}
 
-	created, err := h.Repo.CreateListing(r.Context(), listing)
+	created, err := h.Repo.CreateListingWithImages(r.Context(), repository.CreateListingParams{
+		Listing:    listing,
+		Images:     images,
+		JobKind:    "process_listing_images",
+		JobPayload: jobPayload,
+	})
 	if err != nil {
 		h.logger.Error("failed to create listing", "request_id", reqID, "error", err)
 		_ = utils.ErrorJSON(w, http.StatusInternalServerError, utils.CodeInternalError, "internal server error")
