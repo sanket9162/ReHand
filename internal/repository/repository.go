@@ -14,6 +14,18 @@ var (
 	ErrForbidden      = errors.New("forbidden")
 )
 
+type CreateListingImage struct {
+	ObjectKey string
+	Position  int16
+}
+
+type CreateListingParams struct {
+	Listing    *models.Listing
+	Images     []CreateListingImage
+	JobKind    string
+	JobPayload []byte // marshaled JSON for jobs.payload (JSONB)
+}
+
 type DatabaseRepo interface {
 	Ping(ctx context.Context) error
 
