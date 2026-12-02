@@ -169,18 +169,14 @@ func (h *Handler) CreateListing(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 
-	var jobPayload []byte
-	if len(source) > 0 {
-		var err error
-		jobPayload, err = json.Marshal(map[string]any{
-			"listing_id": listingID,
-			"images":     source,
-		})
-		if err != nil {
-			h.logger.Error("failed to marshal job payload", "request_id", reqID, "error", err)
-			_ = utils.ErrorJSON(w, http.StatusInternalServerError, utils.CodeInternalError, "internal server error")
-			return
-		}
+	jobPayload, err := json.Marshal(map[string]any{
+		"listing_id": listingID,
+		"images":     source,
+	})
+	if err != nil {
+		h.logger.Error("failed to marshal job payload", "request_id", reqID, "error", err)
+		_ = utils.ErrorJSON(w, http.StatusInternalServerError, utils.CodeInternalError, "internal server error")
+		return
 	}
 
 	listing := &models.Listing{

@@ -118,15 +118,10 @@ func (p *PostgresDBRepo) CreateListingWithImages(ctx context.Context, params rep
 	}
 	defer tx.Rollback() // safely ignored after tx.Commit() succeeds
 
-	status := "processing"
-	if len(params.Images) == 0 {
-		status = "ready"
-	}
-
 	// 1. Insert listing
 	listingQuery := `
-		INSERT INTO listings (id, user_id, title, description, price, city, status)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)
+		INSERT INTO listings (id, user_id, title, description, price, city)
+		VALUES ($1, $2, $3, $4, $5, $6)
 		RETURNING id, user_id, title, description, price, city, status, created_at, updated_at
 	`
 	var created models.Listing
@@ -139,7 +134,6 @@ func (p *PostgresDBRepo) CreateListingWithImages(ctx context.Context, params rep
 		params.Listing.Description,
 		params.Listing.Price,
 		params.Listing.City,
-		status,
 	).Scan(
 		&created.ID,
 		&created.UserID,
