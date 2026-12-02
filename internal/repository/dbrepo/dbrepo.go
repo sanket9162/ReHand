@@ -143,6 +143,76 @@ func (p *PostgresDBRepo) CreateListing(ctx context.Context, l *models.Listing) (
 	return &created, nil
 }
 
+func (p *PostgresDBRepo) CreateListingWithImages(ctx context.Context, params repository.CreateListingParams) (*models.Listing, error) {
+	ctx, cancel := context.WithTimeout(ctx, dbTimeout)
+	defer cancel()
+
+	tx, err := p.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, fmt.Errorf("begin tx: %w", err)
+	}
+	defer tx.Rollback() // safely ignored after tx.Commit() succeeds
+
+	// 1. Insert listing
+	listingQuery := `
+		INSERT INTO listings (id, user_id, title, description, price, city)
+		VALUES ($1, $2, $3, $4, $5, $6)
+		RETURNING id, user_id, title, description, price, city, status, created_at, updated_at
+	`
+	var created models.Listing
+	err = tx.QueryRowContext(
+		ctx,
+		listingQuery,
+		params.Listing.ID,
+		params.Listing.UserID,
+		params.Listing.Title,
+		params.Listing.Description,
+		params.Listing.Price,
+		params.Listing.City,
+	).Scan(
+		&created.ID,
+		&created.UserID,
+		&created.Title,
+		&created.Description,
+		&created.Price,
+		&created.City,
+		&created.Status,
+		&created.CreatedAt,
+		&created.UpdatedAt,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("insert listing: %w", err)
+	}
+
+	// 2. Insert images
+	imageQuery := `
+		INSERT INTO images (listing_id, object_key, position)
+		VALUES ($1, $2, $3)
+	`
+	for _, img := range params.Images {
+		if _, err := tx.ExecContext(ctx, imageQuery, created.ID, img.ObjectKey, img.Position); err != nil {
+			return nil, fmt.Errorf("insert image: %w", err)
+		}
+	}
+
+	// 3. Insert outbox job (if payload provided)
+	if len(params.JobPayload) > 0 {
+		jobQuery := `
+			INSERT INTO jobs (kind, payload)
+			VALUES ($1, $2)
+		`
+		if _, err := tx.ExecContext(ctx, jobQuery, params.JobKind, params.JobPayload); err != nil {
+			return nil, fmt.Errorf("insert job: %w", err)
+		}
+	}
+
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("commit tx: %w", err)
+	}
+
+	return &created, nil
+}
+
 func (p *PostgresDBRepo) UpdateListing(ctx context.Context, l *models.Listing) (*models.Listing, error) {
 	ctx, cancel := context.WithTimeout(ctx, dbTimeout)
 	defer cancel()
