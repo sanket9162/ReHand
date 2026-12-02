@@ -34,7 +34,7 @@ func (p *PostgresDBRepo) Ping(ctx context.Context) error {
 
 func (p *PostgresDBRepo) Listings(ctx context.Context) ([]*models.Listing, error) {
 	query := `
-		SELECT id, user_id, title, description, price, city, created_at, updated_at
+		SELECT id, user_id, title, description, price, city, status, created_at, updated_at
 		FROM listings
 		ORDER BY created_at DESC
 		LIMIT 100
@@ -59,6 +59,7 @@ func (p *PostgresDBRepo) Listings(ctx context.Context) ([]*models.Listing, error
 			&l.Description,
 			&l.Price,
 			&l.City,
+			&l.Status,
 			&l.CreatedAt,
 			&l.UpdatedAt,
 		)
@@ -77,7 +78,7 @@ func (p *PostgresDBRepo) Listings(ctx context.Context) ([]*models.Listing, error
 
 func (p *PostgresDBRepo) GetListingByID(ctx context.Context, id uuid.UUID) (*models.Listing, error) {
 	query := `
-		SELECT id, user_id, title, description, price, city, created_at, updated_at
+		SELECT id, user_id, title, description, price, city, status, created_at, updated_at
 		FROM listings
 		WHERE id = $1
 	`
@@ -93,6 +94,7 @@ func (p *PostgresDBRepo) GetListingByID(ctx context.Context, id uuid.UUID) (*mod
 		&l.Description,
 		&l.Price,
 		&l.City,
+		&l.Status,
 		&l.CreatedAt,
 		&l.UpdatedAt,
 	)
@@ -106,43 +108,6 @@ func (p *PostgresDBRepo) GetListingByID(ctx context.Context, id uuid.UUID) (*mod
 	return &l, nil
 }
 
-func (p *PostgresDBRepo) CreateListing(ctx context.Context, l *models.Listing) (*models.Listing, error) {
-	query := `
-		INSERT INTO listings (id, user_id, title, description, price, city)
-		VALUES ($1, $2, $3, $4, $5, $6)
-		RETURNING id, user_id, title, description, price, city, created_at, updated_at
-	`
-
-	ctx, cancel := context.WithTimeout(ctx, dbTimeout)
-	defer cancel()
-
-	var created models.Listing
-	err := p.DB.QueryRowContext(
-		ctx,
-		query,
-		l.ID,
-		l.UserID,
-		l.Title,
-		l.Description,
-		l.Price,
-		l.City,
-	).Scan(
-		&created.ID,
-		&created.UserID,
-		&created.Title,
-		&created.Description,
-		&created.Price,
-		&created.City,
-		&created.CreatedAt,
-		&created.UpdatedAt,
-	)
-	if err != nil {
-		return nil, fmt.Errorf("create listing: %w", err)
-	}
-
-	return &created, nil
-}
-
 func (p *PostgresDBRepo) CreateListingWithImages(ctx context.Context, params repository.CreateListingParams) (*models.Listing, error) {
 	ctx, cancel := context.WithTimeout(ctx, dbTimeout)
 	defer cancel()
@@ -153,10 +118,15 @@ func (p *PostgresDBRepo) CreateListingWithImages(ctx context.Context, params rep
 	}
 	defer tx.Rollback() // safely ignored after tx.Commit() succeeds
 
+	status := "processing"
+	if len(params.Images) == 0 {
+		status = "ready"
+	}
+
 	// 1. Insert listing
 	listingQuery := `
-		INSERT INTO listings (id, user_id, title, description, price, city)
-		VALUES ($1, $2, $3, $4, $5, $6)
+		INSERT INTO listings (id, user_id, title, description, price, city, status)
+		VALUES ($1, $2, $3, $4, $5, $6, $7)
 		RETURNING id, user_id, title, description, price, city, status, created_at, updated_at
 	`
 	var created models.Listing
@@ -169,6 +139,7 @@ func (p *PostgresDBRepo) CreateListingWithImages(ctx context.Context, params rep
 		params.Listing.Description,
 		params.Listing.Price,
 		params.Listing.City,
+		status,
 	).Scan(
 		&created.ID,
 		&created.UserID,
@@ -221,7 +192,7 @@ func (p *PostgresDBRepo) UpdateListing(ctx context.Context, l *models.Listing) (
 		UPDATE listings
 		SET title = $1, description = $2, price = $3, city = $4, updated_at = NOW()
 		WHERE id = $5 AND user_id = $6
-		RETURNING id, user_id, title, description, price, city, created_at, updated_at
+		RETURNING id, user_id, title, description, price, city, status, created_at, updated_at
 	`
 
 	var updated models.Listing
@@ -232,6 +203,7 @@ func (p *PostgresDBRepo) UpdateListing(ctx context.Context, l *models.Listing) (
 		&updated.Description,
 		&updated.Price,
 		&updated.City,
+		&updated.Status,
 		&updated.CreatedAt,
 		&updated.UpdatedAt,
 	)
