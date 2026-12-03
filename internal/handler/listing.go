@@ -119,7 +119,7 @@ func (h *Handler) CreateListing(w http.ResponseWriter, r *http.Request) {
 		imageID, ext, err := parseUploadKeys(key, userID)
 		if err != nil {
 			h.logger.Error("failed to parse image key", "request_id", reqID, "error", err)
-			_ = utils.ErrorJSON(w, http.StatusBadRequest, utils.CodeBadRequest, "failed to parse image key", "image_key")
+			_ = utils.ErrorJSON(w, http.StatusBadRequest, utils.CodeBadRequest, err.Error(), "image_keys")
 			return
 		}
 
@@ -135,7 +135,7 @@ func (h *Handler) CreateListing(w http.ResponseWriter, r *http.Request) {
 		contentLength, contentType, err := h.storage.HeadObject(r.Context(), s.UploadKey)
 		if errors.Is(err, storage.ErrNotFound) {
 			h.logger.Error("failed to head image key", "request_id", reqID, "upload_key", s.UploadKey, "error", err)
-			_ = utils.ErrorJSON(w, http.StatusBadRequest, utils.CodeBadRequest, "one of the image key is invalid", "image_key")
+			_ = utils.ErrorJSON(w, http.StatusBadRequest, utils.CodeBadRequest, "one of the image key is invalid", "image_keys")
 			return
 		}
 
@@ -147,7 +147,7 @@ func (h *Handler) CreateListing(w http.ResponseWriter, r *http.Request) {
 
 		if contentLength <= 0 || contentLength > maxImageBytes {
 			h.logger.Error("one of the image size is invalid", "request_id", reqID, "upload_key", s.UploadKey, "content_length", contentLength)
-			_ = utils.ErrorJSON(w, http.StatusBadRequest, utils.CodeBadRequest, "one of the image size is invalid", "image_key")
+			_ = utils.ErrorJSON(w, http.StatusBadRequest, utils.CodeBadRequest, "one of the image size is invalid", "image_keys")
 			return
 		}
 
@@ -155,7 +155,7 @@ func (h *Handler) CreateListing(w http.ResponseWriter, r *http.Request) {
 		expectedExt, ok := AllowedContentTypes[normalizedType]
 		if !ok || expectedExt != s.ext {
 			h.logger.Error("one of the image content type is invalid", "request_id", reqID, "upload_key", s.UploadKey, "content_type", contentType)
-			_ = utils.ErrorJSON(w, http.StatusBadRequest, utils.CodeBadRequest, "one of the image content type is invalid", "image_key")
+			_ = utils.ErrorJSON(w, http.StatusBadRequest, utils.CodeBadRequest, "one of the image content type is invalid", "image_keys")
 			return
 		}
 
